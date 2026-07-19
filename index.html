@@ -95,11 +95,13 @@
     <h1>ANTARTY</h1>
     <div class="sub">★ CONQUEST OF ANTARCTICA ★</div>
     <canvas id="titleCv" class="px" style="width:100%;height:170px;margin:8px 0;border:4px solid var(--navy);border-radius:8px;background:#8fd4ff;"></canvas>
-    <div class="card" style="font-size:11px;text-transform:none;">
-      Race your expedition around the Great Southern Track — inspired by the 1855
-      "Race to the Gold Diggings". Spin the teetotum, claim territories, survive
-      Blizzard Runs in your Mole Mink, match the Midwinter Memory cards and prove your
-      exhibition knowledge. Most Victory Points when the first sledge crosses the line WINS!
+    <div class="card" style="font-size:12px;text-transform:none;line-height:1.5;">
+      <b>How to play:</b><br>
+      1. On your turn: <b>SPIN</b> the teetotum &amp; race around the track<br>
+      2. Land on tiles → <b>claim territories</b> (⚑) or play minigames to earn 🥫 rations<br>
+      3. <b>Blizzard Run</b> 🌨 = tap screen / SPACE to fly Fiona through the gaps<br>
+      4. First sledge back to Hobart ends the game — <b>most ★ VP wins!</b><br>
+      <span style="font-size:10px;">★ VP = rations + 6 per territory + finish bonus</span>
     </div>
     <button class="btn" id="btnNew">▶ New Expedition</button>
     <button class="btn blue" id="btnResume" style="display:none;">↻ Resume Expedition</button>
@@ -575,7 +577,7 @@ function resolveTile(ti){
     }
   }
   else if(t.t==="flappy"){
-    evShow("🌨","Blizzard Run!","Pilot the Mole Mink 'FIONA' through the iceberg gaps — flappy style! <b>+1 ration per gate</b>, crash ends the run. 12 gates = perfect!",
+    evShow("🌨","Blizzard Run!","<b>Tap the screen (or SPACE)</b> to boost Fiona upward — release to glide down. Fly through the iceberg gaps: <b>+1 ration per gate</b>. Crash ends the run · 12 gates = perfect!",
       [{label:"🚩 Start Engines",fn:startFlappy}]);
   }
   else if(t.t==="memory"){
@@ -630,7 +632,7 @@ $("btnAgain").onclick=()=>{ buildSetup(); show("s-setup"); };
 /* =====================================================================
    FLAPPY — BLIZZARD RUN (the Mole Mink flies!)
    ===================================================================== */
-let flap=null;
+var flap=null;
 function startFlappy(){
   show("s-flappy");
   const cv=$("flapCv");
@@ -638,20 +640,32 @@ function startFlappy(){
   cv.width=W; cv.height=H;
   const x=cv.getContext("2d"); x.imageSmoothingEnabled=false;
   flap={
-    x, W, H, y:H*0.42, v:0, g:H*0.0022, jump:-H*0.011,
-    speed:W*0.0058, pipes:[], t:0, gates:0, state:"ready", snow:[],
-    MAXG:12, groundH:Math.max(40,H*0.07)
+    x, W, H, y:H*0.42, v:0, g:H*0.0010, jump:-H*0.0080, maxFall:H*0.012,
+    speed:W*0.0052, pipes:[], t:0, gates:0, state:"ready", snow:[],
+    MAXG:12, groundH:Math.max(40,H*0.07), last:0, born:performance.now()
   };
   for(let i=0;i<40;i++) flap.snow.push({x:Math.random()*W,y:Math.random()*H,s:1+Math.random()*2});
-  spawnPipe(W*1.1);
-  cv.onpointerdown=e=>{ e.preventDefault();
+  spawnPipe(W*1.3);
+  const doFlap=()=>{
+    if(!flap) return;
+    if(performance.now()-flap.born<250) return; // ignore the tap that opened the screen
     if(flap.state==="ready"){ flap.state="run"; flap.v=flap.jump; }
     else if(flap.state==="run"){ flap.v=flap.jump; }
   };
+  cv.onpointerdown=e=>{ e.preventDefault(); doFlap(); };
+  flap.keyHandler=e=>{
+    if(e.code==="Space"||e.code==="ArrowUp"||e.code==="KeyW"){ e.preventDefault(); doFlap(); }
+  };
+  window.addEventListener("keydown",flap.keyHandler);
   flap.raf=requestAnimationFrame(flapLoop);
 }
+function stopFlappy(){
+  if(!flap) return;
+  cancelAnimationFrame(flap.raf);
+  window.removeEventListener("keydown",flap.keyHandler);
+}
 function spawnPipe(px){
-  const gap=flap.H*0.30, minTop=flap.H*0.1;
+  const gap=flap.H*0.33, minTop=flap.H*0.1;
   const top=minTop+Math.random()*(flap.H-gap-minTop*2-flap.groundH);
   flap.pipes.push({x:px,top,gap,passed:false});
 }
@@ -666,13 +680,17 @@ function drawMink(x,px,py,tilt){
   x.fillStyle="#e33d24"; x.fillRect(20,-24,3,14); x.fillStyle="#ffce3a"; x.fillRect(23,-24,10,7);
   x.restore();
 }
-function flapLoop(){
+function flapLoop(now){
   const f=flap; if(!f) return;
   const x=f.x, W=f.W, H=f.H;
-  // physics
+  // delta-time physics: dt in 60fps frame units, so speed is identical on 60Hz and 120Hz screens
+  now = now || performance.now();
+  const dt = f.last ? Math.min(2.5,(now-f.last)/16.667) : 1;
+  f.last = now;
   if(f.state==="run"){
-    f.v+=f.g; f.y+=f.v; f.t++;
-    f.pipes.forEach(p=>p.x-=f.speed);
+    f.v=Math.min(f.v+f.g*dt, f.maxFall);
+    f.y+=f.v*dt; f.t+=dt;
+    f.pipes.forEach(p=>p.x-=f.speed*dt);
     if(f.pipes.length && f.pipes[0].x<-80) f.pipes.shift();
     if(f.pipes[f.pipes.length-1].x < W-W*0.55) spawnPipe(W+40);
     f.pipes.forEach(p=>{
@@ -711,11 +729,12 @@ function flapLoop(){
   x.fillStyle="#12212e"; x.font="bold 26px Courier"; x.textAlign="center";
   x.fillText("⛽ "+f.gates+" / "+f.MAXG, W/2, 44);
   if(f.state==="ready"){
-    x.font="bold 18px Courier"; x.fillText("TAP TO FLY FIONA!", W/2, H*0.3);
-    x.font="13px Courier"; x.fillText("tap = boost · gates = rations", W/2, H*0.3+26);
+    x.font="bold 18px Courier"; x.fillText("TAP / SPACE TO FLY FIONA!", W/2, H*0.3);
+    x.font="13px Courier"; x.fillText("each tap = boost up · glide down", W/2, H*0.3+26);
+    x.fillText("fly through gaps · gates = rations", W/2, H*0.3+46);
   }
   if(f.state==="crash"||f.state==="done"){
-    cancelAnimationFrame(f.raf);
+    stopFlappy();
     const gates=f.gates, perfect=f.state==="done";
     setTimeout(()=>{
       const p=cur();
