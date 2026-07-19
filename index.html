@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ANTARTY — Conquest of Antarctica</title>
+<style>
+  :root{
+    --ice:#bfe8ff; --sky:#6ec6ff; --deep:#1b6fb5; --navy:#0d3350;
+    --snow:#ffffff; --mink:#e33d24; --gold:#ffce3a; --dark:#12212e;
+    --p0:#e33d24; --p1:#2f7de0; --p2:#ffce3a; --p3:#3bb54a; --p4:#9b59d0; --p5:#ff8c2e;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--navy);}
+  body{
+    font-family:'Courier New',Courier,monospace;font-weight:bold;color:var(--snow);
+    text-transform:uppercase; letter-spacing:1px;
+    display:flex;justify-content:center;align-items:stretch;
+  }
+  #app{width:100%;max-width:520px;height:100dvh;position:relative;overflow:hidden;
+    background:linear-gradient(180deg,#6ec6ff 0%,#9adcff 55%,#dff4ff 100%);}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;padding:14px;overflow-y:auto;}
+  .screen.on{display:flex;}
+  .px{image-rendering:pixelated;}
+  h1{font-size:30px;margin:6px 0;text-align:center;color:var(--snow);
+     text-shadow:3px 3px 0 var(--navy),-2px -2px 0 var(--deep);}
+  h2{font-size:18px;margin:6px 0;text-align:center;text-shadow:2px 2px 0 var(--navy);}
+  .sub{font-size:11px;text-align:center;color:var(--navy);text-shadow:1px 1px 0 #ffffff88;}
+  .btn{
+    display:block;width:100%;padding:14px 10px;margin:7px 0;font:inherit;font-size:16px;
+    text-transform:uppercase;letter-spacing:2px;color:var(--snow);cursor:pointer;
+    background:var(--mink);border:0;border-radius:6px;
+    box-shadow:0 5px 0 #8f1d0d, inset 0 2px 0 #ff7a5c;
+  }
+  .btn:active{transform:translateY(4px);box-shadow:0 1px 0 #8f1d0d;}
+  .btn.blue{background:var(--deep);box-shadow:0 5px 0 #0a3a63, inset 0 2px 0 #5aa4e0;}
+  .btn.blue:active{box-shadow:0 1px 0 #0a3a63;}
+  .btn.gold{background:var(--gold);color:var(--navy);box-shadow:0 5px 0 #a97e00, inset 0 2px 0 #ffe89a;}
+  .btn.gold:active{box-shadow:0 1px 0 #a97e00;}
+  .btn.small{padding:9px;font-size:13px;margin:4px 0;}
+  .btn:disabled{filter:grayscale(.8);opacity:.6;}
+  .card{background:#ffffffd9;color:var(--navy);border:4px solid var(--navy);border-radius:8px;
+    padding:10px;margin:8px 0;box-shadow:0 4px 0 #0d335055;}
+  input[type=text]{
+    width:100%;padding:10px;font:inherit;font-size:15px;text-transform:uppercase;
+    border:3px solid var(--navy);border-radius:6px;background:#fff;color:var(--navy);margin:3px 0;
+  }
+  canvas{display:block;touch-action:manipulation;}
+  .hudbar{display:flex;justify-content:space-between;align-items:center;gap:6px;
+    background:var(--navy);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:12px;}
+  .chip{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-radius:3px;vertical-align:-2px;}
+  .playersRow{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0;}
+  .pTag{flex:1;min-width:70px;background:#ffffffcc;color:var(--navy);border:3px solid var(--navy);
+    border-radius:6px;padding:4px;font-size:10px;text-align:center;}
+  .pTag.turn{outline:3px solid var(--gold);}
+  .big{font-size:44px;text-align:center;margin:8px 0;text-shadow:3px 3px 0 var(--navy);}
+  .flash{animation:flash .5s steps(2) infinite;}
+  @keyframes flash{50%{opacity:.3;}}
+  .bounce{animation:bounce 1s ease-in-out infinite;}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  /* memory grid */
+  #memGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0;}
+  .mcard{aspect-ratio:3/4;border:4px solid var(--navy);border-radius:8px;background:var(--deep);
+    display:flex;align-items:center;justify-content:center;font-size:34px;cursor:pointer;
+    box-shadow:0 4px 0 #0a3a63;position:relative;color:transparent;
+    background-image:repeating-linear-gradient(45deg,#2f7de0 0 8px,#1b6fb5 8px 16px);}
+  .mcard.flip{background:var(--snow);color:var(--navy);background-image:none;}
+  .mcard.done{background:var(--gold);color:var(--navy);background-image:none;box-shadow:0 4px 0 #a97e00;}
+  .qopt{text-align:left;text-transform:none;letter-spacing:1px;}
+  .rankRow{display:flex;align-items:center;gap:8px;background:#ffffffd9;color:var(--navy);
+    border:3px solid var(--navy);border-radius:8px;padding:8px;margin:5px 0;font-size:13px;}
+  .medal{font-size:24px;width:34px;text-align:center;}
+  table.lb{width:100%;border-collapse:collapse;font-size:12px;color:var(--navy);}
+  table.lb td,table.lb th{border:2px solid var(--navy);padding:5px;background:#ffffffd9;text-align:left;}
+  #toast{position:absolute;left:50%;top:12%;transform:translateX(-50%);background:var(--navy);
+    color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;display:none;z-index:50;
+    border:3px solid var(--gold);text-align:center;max-width:90%;}
+  .spinnerWrap{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;}
+  #teetotum{width:150px;height:150px;background:var(--gold);border:6px solid var(--navy);
+    display:flex;align-items:center;justify-content:center;font-size:64px;color:var(--navy);
+    clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);
+    text-shadow:2px 2px 0 #fff;}
+  #teetotum.spin{animation:teeter .12s linear infinite;}
+  @keyframes teeter{0%{transform:rotate(0) scale(1)}50%{transform:rotate(22deg) scale(1.06)}100%{transform:rotate(45deg) scale(1)}}
+  .footer{font-size:9px;text-align:center;color:var(--navy);opacity:.8;margin-top:auto;padding-top:8px;text-transform:none;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toast"></div>
+
+  <!-- ============ TITLE ============ -->
+  <div class="screen on" id="s-title">
+    <h1>ANTARTY</h1>
+    <div class="sub">★ CONQUEST OF ANTARCTICA ★</div>
+    <canvas id="titleCv" class="px" style="width:100%;height:170px;margin:8px 0;border:4px solid var(--navy);border-radius:8px;background:#8fd4ff;"></canvas>
+    <div class="card" style="font-size:11px;text-transform:none;">
+      Race your expedition around the Great Southern Track — inspired by the 1855
+      "Race to the Gold Diggings". Spin the teetotum, claim territories, survive
+      Blizzard Runs in your Mole Mink, match the Midwinter Memory cards and prove your
+      exhibition knowledge. Most Victory Points when the first sledge crosses the line WINS!
+    </div>
+    <button class="btn" id="btnNew">▶ New Expedition</button>
+    <button class="btn blue" id="btnResume" style="display:none;">↻ Resume Expedition</button>
+    <button class="btn gold" id="btnRecords">🏆 Hall of Fame</button>
+    <div class="footer">Pass-and-play · 2–6 explorers · ~15 min · saves automatically</div>
+  </div>
+
+  <!-- ============ SETUP ============ -->
+  <div class="screen" id="s-setup">
+    <h2>Muster the Expedition</h2>
+    <div class="sub">2–6 explorers · names go on the leaderboard</div>
+    <div id="nameInputs"></div>
+    <button class="btn small blue" id="btnAddPlayer">+ Add Explorer</button>
+    <button class="btn" id="btnStart">⚑ Set Sail From Hobart</button>
+    <button class="btn small gold" id="btnBackTitle">← Back</button>
+  </div>
+
+  <!-- ============ PASS PHONE ============ -->
+  <div class="screen" id="s-pass" style="justify-content:center;align-items:center;text-align:center;">
+    <div class="sub">Pass the phone to</div>
+    <div class="big bounce" id="passName">—</div>
+    <div id="passToken" style="font-size:60px;"></div>
+    <div class="card" id="passStats" style="width:100%;"></div>
+    <button class="btn" id="btnImReady">I'm Ready — Tap!</button>
+  </div>
+
+  <!-- ============ BOARD ============ -->
+  <div class="screen" id="s-board">
+    <div class="hudbar">
+      <span id="hudTurn">—</span>
+      <span id="hudRations">🥫 0</span>
+      <span id="hudVP">★ 0 VP</span>
+    </div>
+    <canvas id="boardCv" class="px" style="width:100%;border:4px solid var(--navy);border-radius:8px;background:#a8ddff;"></canvas>
+    <div class="playersRow" id="boardPlayers"></div>
+    <button class="btn" id="btnSpin">◈ Spin the Teetotum</button>
+    <div class="sub" id="boardHint">Land on tiles to claim, race &amp; test your wits</div>
+  </div>
+
+  <!-- ============ SPINNER ============ -->
+  <div class="screen" id="s-spin">
+    <div class="spinnerWrap">
+      <div class="sub">The ivory teetotum twirls...</div>
+      <div id="teetotum">?</div>
+      <div class="big" id="spinResult" style="visibility:hidden;">4</div>
+    </div>
+  </div>
+
+  <!-- ============ EVENT / TILE RESULT ============ -->
+  <div class="screen" id="s-event" style="justify-content:center;">
+    <div class="big" id="evIcon">☃</div>
+    <h2 id="evTitle">Event</h2>
+    <div class="card" id="evText" style="text-transform:none;font-size:13px;text-align:center;"></div>
+    <div id="evButtons"></div>
+  </div>
+
+  <!-- ============ FLAPPY / BLIZZARD RUN ============ -->
+  <div class="screen" id="s-flappy" style="padding:0;">
+    <canvas id="flapCv" class="px" style="width:100%;height:100dvh;"></canvas>
+  </div>
+
+  <!-- ============ MEMORY ============ -->
+  <div class="screen" id="s-memory">
+    <h2>Midwinter Memory</h2>
+    <div class="hudbar"><span id="memTimer">⏱ 30</span><span id="memPairs">Pairs 0/6</span><span id="memPlayer">—</span></div>
+    <div id="memGrid"></div>
+    <div class="sub">Match the expedition artefacts! +2 rations per pair, +4 for all six</div>
+  </div>
+
+  <!-- ============ TRIVIA ============ -->
+  <div class="screen" id="s-trivia">
+    <h2>Expedition Knowledge</h2>
+    <div class="card" id="qText" style="text-transform:none;font-size:14px;min-height:70px;"></div>
+    <div id="qOpts"></div>
+    <div class="sub">From the exhibition cabinets · +5 rations if correct</div>
+  </div>
+
+  <!-- ============ GAME OVER ============ -->
+  <div class="screen" id="s-over">
+    <h1 style="font-size:24px;">Expedition Complete</h1>
+    <div class="big" id="winnerName" style="font-size:26px;">—</div>
+    <div class="sub" style="margin-bottom:6px;">conquers Antarctica! 🐧</div>
+    <div id="rankings"></div>
+    <button class="btn" id="btnAgain">▶ New Expedition</button>
+    <button class="btn gold" id="btnRecords2">🏆 Hall of Fame</button>
+  </div>
+
+  <!-- ============ RECORDS ============ -->
+  <div class="screen" id="s-records">
+    <h2>🏆 Hall of Fame</h2>
+    <div class="card"><b>Expedition Wins</b><table class="lb" id="lbWins"></table></div>
+    <div class="card"><b>Blizzard Run — Best Gates</b><table class="lb" id="lbFlappy"></table></div>
+    <div class="card"><b>Midwinter Memory — Best Pairs</b><table class="lb" id="lbMemory"></table></div>
+    <div class="card"><b>Knowledge Streaks</b><table class="lb" id="lbTrivia"></table></div>
+    <button class="btn small" id="btnClearRecords">Reset Hall of Fame</button>
+    <button class="btn blue" id="btnRecBack">← Back</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   ANTARTY — Conquest of Antarctica
+   Pass-and-play board race + flappy Blizzard Run + memory + trivia.
+   Inspired by 'Race to the Gold Diggings of Australia' (1855) and the
+   Australian Antarctic exhibition (Mole Mink, ANARE, Mawson & friends).
+   ===================================================================== */
+
+const $ = id => document.getElementById(id);
+const screens = ["s-title","s-setup","s-pass","s-board","s-spin","s-event","s-flappy","s-memory","s-trivia","s-over","s-records"];
+function show(id){ screens.forEach(s=>$(s).classList.toggle("on", s===id)); }
+function toast(msg, ms=1800){
+  const t=$("toast"); t.innerHTML=msg; t.style.display="block";
+  clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none", ms);
+}
+const PCOLORS = ["#e33d24","#2f7de0","#ffce3a","#3bb54a","#9b59d0","#ff8c2e"];
+const PTOKENS = ["🚩","⛵","🛷","🐧","🐕","⚑"];
+const SAVE_KEY="ANTARTY_SAVE_V1", REC_KEY="ANTARTY_RECORDS_V1";
+
+/* ---------------- Board definition (24 tiles, oval track) ------------- */
+const TERRITORIES = [
+  {name:"Mawson Station", icon:"🏠"},
+  {name:"Casey Station", icon:"🏭"},
+  {name:"Davis Station", icon:"⛸"},
+  {name:"Macquarie Is.", icon:"🐧"},
+  {name:"Vestfold Hills", icon:"🗻"},
+  {name:"Rumdoodle Peak", icon:"⛰"},
+  {name:"Biscoe Hut", icon:"🍺"},
+  {name:"Ross Ice Shelf", icon:"🧊"},
+];
+const CLAIM_COST=8, TRIBUTE=4, TERR_VP=6;
+// tile types: start, terr(i), flappy, memory, trivia, hazard, cache
+const TILES = [
+  {t:"start", label:"Hobart Dock", icon:"⚓"},
+  {t:"terr", i:0}, {t:"trivia"}, {t:"flappy"},
+  {t:"terr", i:1}, {t:"memory"}, {t:"hazard"},
+  {t:"terr", i:2}, {t:"trivia"}, {t:"flappy"},
+  {t:"terr", i:3}, {t:"cache"},  {t:"memory"},
+  {t:"terr", i:4}, {t:"trivia"}, {t:"flappy"},
+  {t:"terr", i:5}, {t:"hazard"}, {t:"memory"},
+  {t:"terr", i:6}, {t:"trivia"}, {t:"flappy"},
+  {t:"terr", i:7}, {t:"memory"},
+];
+const N = TILES.length;
+const TILE_COLORS = {start:"#ffce3a", terr:"#ffffff", flappy:"#6ec6ff", memory:"#b48ae0", trivia:"#7fdc8f", hazard:"#ff7a5c", cache:"#ffd98a"};
+
+/* ---------------- Trivia pool (from the exhibition labels) ------------ */
+const QUESTIONS = [
+ {q:"What year was the Mole Mink oversnow vehicle built?",o:["1969","1975","1985"],a:1},
+ {q:"Where was the Mole Mink manufactured?",o:["Sydney","Hobart","Melbourne"],a:0},
+ {q:"The Mole Mink used engines and parts from which carmaker?",o:["Ford","Toyota","Holden"],a:2},
+ {q:"The Mole Mink's seats were salvaged from a crashed...",o:["Pilatus Porter aircraft","Fishing trawler","Weather balloon"],a:0},
+ {q:"The engineers painted whose names on the Mole Mink cabins?",o:["Their dogs","Their wives","Prime Ministers"],a:1},
+ {q:"What name is painted on the exhibition's Mole Mink?",o:["Fiona","Matilda","Sheila"],a:0},
+ {q:"Which peak is behind the Mole Mink in the 1980 photo?",o:["Mt Menzies","Rumdoodle Peak","Big Ben"],a:1},
+ {q:"Which 1940 film obsessed the men on Macquarie Island?",o:["Casablanca","Gone with the Wind","Pride and Prejudice"],a:2},
+ {q:"A field ration pack could sustain one person for at least...",o:["12 days","3 days","30 days"],a:0},
+ {q:"Expeditioners from which station used the handmade ice skates?",o:["Casey","Davis","Mawson"],a:1},
+ {q:"The ice skates were used on frozen lakes in the...",o:["Vestfold Hills","Blue Mountains","Transantarctics"],a:0},
+ {q:"In 1962 Barry Woodbury swapped a balaclava for a...",o:["Russian ushanka","Sled dog","Samovar"],a:0},
+ {q:"Who made the goose-down face mask in the exhibition?",o:["Eddie Bauer","Kathmandu","R.M. Williams"],a:0},
+ {q:"The quilted face mask is filled with...",o:["Wool","Goose down","Whale blubber"],a:1},
+ {q:"'Race to the Gold Diggings of Australia' was made in...",o:["1855","1901","1788"],a:0},
+ {q:"The biggest celebration of the Antarctic year is the...",o:["Midwinter dinner","Penguin parade","First sunrise BBQ"],a:0},
+ {q:"For decades, expeditioners at Mawson brewed their own...",o:["Kombucha","Beer","Ginger ale"],a:1},
+ {q:"A.N.A.R.E. stands for Australian National Antarctic...",o:["Research Expeditions","Rescue Enterprise","Railway Exchange"],a:0},
+ {q:"Home brew was bottled in Biscoe Hut in which year?",o:["1959","1999","1912"],a:0},
+ {q:"The Casey Ale bottle in the exhibition dates from...",o:["1969","1929","2009"],a:0},
+ {q:"The first commercial oversnow vehicle constructed in Australia?",o:["SnoCat","Mole Mink","Hägglunds"],a:1},
+ {q:"The yellow wedge on the Mawson map marks whose territorial claims?",o:["Australia's","Norway's","France's"],a:0},
+];
+
+/* ---------------- Memory cards ---------------- */
+const MEM_SET = [
+ {e:"🐧",n:"Adélie"}, {e:"🐕",n:"Husky"}, {e:"⛸",n:"Skates"},
+ {e:"🍺",n:"Casey Ale"}, {e:"🍫",n:"Energy Choc"}, {e:"🥫",n:"Rations"},
+];
+
+/* ---------------- Records (Hall of Fame) ---------------- */
+function loadRecords(){
+  try{ return JSON.parse(localStorage.getItem(REC_KEY)) || {wins:{},flappy:[],memory:[],trivia:[]}; }
+  catch(e){ return {wins:{},flappy:[],memory:[],trivia:[]}; }
+}
+function saveRecords(r){ localStorage.setItem(REC_KEY, JSON.stringify(r)); }
+let REC = loadRecords();
+function pushTop(list, entry, cmp){
+  list.push(entry); list.sort(cmp); if(list.length>5) list.length=5;
+}
+
+/* ---------------- Game state ---------------- */
+let G = null;   // {players:[{name,color,token,rations,steps,terr:[],streak,bestStreak,flapBest,memBest,finished,finishRank}], turn, round, owners:{ti:playerIdx}, qUsed:[], phase}
+function newGame(names){
+  G = {
+    players: names.map((n,i)=>({
+      name:n, ci:i, rations:10, steps:0, terr:[], streak:0, bestStreak:0,
+      flapBest:0, memBest:0, finished:false, finishRank:0
+    })),
+    turn:0, round:1, owners:{}, qUsed:[], finishCount:0, over:false
+  };
+  saveGame();
+}
+function saveGame(){ if(G && !G.over) localStorage.setItem(SAVE_KEY, JSON.stringify(G)); }
+function clearSave(){ localStorage.removeItem(SAVE_KEY); }
+function vp(p){ return p.rations + p.terr.length*TERR_VP + (p.finishRank===1?12: p.finishRank===2?8: p.finishRank===3?5: p.finished?3:0); }
+function cur(){ return G.players[G.turn]; }
+
+/* =====================================================================
+   TITLE ART — pixel Antarctica with penguins + Mole Mink
+   ===================================================================== */
+function drawTitle(){
+  const cv=$("titleCv"); const w=cv.clientWidth||480; cv.width=w; cv.height=170;
+  const x=cv.getContext("2d"); x.imageSmoothingEnabled=false;
+  // sky + sea
+  const grad=x.createLinearGradient(0,0,0,170); grad.addColorStop(0,"#8fd4ff"); grad.addColorStop(1,"#2f7de0");
+  x.fillStyle=grad; x.fillRect(0,0,w,170);
+  x.fillStyle="#1b6fb5"; x.fillRect(0,110,w,60);
+  // ice floes
+  x.fillStyle="#fff";
+  for(let i=0;i<7;i++){ const fx=(i*w/6+((i*37)%23))%w; x.fillRect(fx,112+(i%3)*14,34+(i%4)*10,8); }
+  // antarctica blob
+  x.fillStyle="#f4fbff"; x.fillRect(w*0.18,60,w*0.64,54);
+  x.fillRect(w*0.10,80,w*0.16,30); x.fillRect(w*0.82,74,w*0.12,32);
+  x.fillStyle="#d8ecf7"; x.fillRect(w*0.24,66,w*0.2,10); x.fillRect(w*0.55,74,w*0.2,8);
+  // mole mink (red box, black roof, tracks)
+  const mx=w*0.30,my=64;
+  x.fillStyle="#12212e"; x.fillRect(mx-2,my-14,40,5);
+  x.fillStyle="#e33d24"; x.fillRect(mx,my-9,36,16);
+  x.fillStyle="#bfe8ff"; x.fillRect(mx+4,my-6,9,7); x.fillRect(mx+20,my-6,9,7);
+  x.fillStyle="#12212e"; x.fillRect(mx-3,my+7,42,6);
+  x.fillStyle="#ffce3a"; for(let i=0;i<4;i++) x.fillRect(mx+i*10,my+8,4,4);
+  // penguins
+  function peng(px,py,s){
+    x.fillStyle="#12212e"; x.fillRect(px,py,6*s,9*s);
+    x.fillStyle="#fff"; x.fillRect(px+s,py+3*s,4*s,6*s);
+    x.fillStyle="#ff8c2e"; x.fillRect(px+2*s,py+2*s,2*s,s);
+  }
+  peng(w*0.6,76,2); peng(w*0.68,82,1.6); peng(w*0.75,72,1.4); peng(w*0.22,86,1.6);
+  // flag
+  x.fillStyle="#12212e"; x.fillRect(w*0.5,40,3,34);
+  x.fillStyle="#e33d24"; x.fillRect(w*0.5+3,40,20,12);
+  // teetotum in corner
+  x.save(); x.translate(w-38,32); x.rotate(0.5);
+  x.fillStyle="#ffce3a"; x.fillRect(-14,-14,28,28);
+  x.fillStyle="#12212e"; x.font="bold 18px Courier"; x.fillText("4",-5,7); x.restore();
+}
+
+/* =====================================================================
+   SETUP
+   ===================================================================== */
+function buildSetup(){
+  const wrap=$("nameInputs"); wrap.innerHTML="";
+  const saved = JSON.parse(localStorage.getItem("ANTARTY_NAMES")||"[]");
+  const count = Math.max(2, Math.min(6, saved.length||2));
+  for(let i=0;i<count;i++) addNameInput(saved[i]||"");
+}
+function addNameInput(val){
+  const wrap=$("nameInputs");
+  const idx=wrap.children.length;
+  if(idx>=6) return;
+  const div=document.createElement("div");
+  div.innerHTML=`<span class="chip" style="background:${PCOLORS[idx]}"></span>
+    <input type="text" maxlength="10" placeholder="Explorer ${idx+1}" value="${val}">`;
+  div.style.display="flex"; div.style.alignItems="center"; div.style.gap="8px";
+  wrap.appendChild(div);
+}
+$("btnAddPlayer").onclick=()=>addNameInput("");
+$("btnNew").onclick=()=>{ buildSetup(); show("s-setup"); };
+$("btnBackTitle").onclick=()=>show("s-title");
+$("btnStart").onclick=()=>{
+  const names=[...$("nameInputs").querySelectorAll("input")]
+    .map(i=>i.value.trim().toUpperCase()).filter(n=>n.length);
+  if(names.length<2){ toast("Need at least 2 explorers!"); return; }
+  localStorage.setItem("ANTARTY_NAMES", JSON.stringify(names));
+  newGame(names);
+  passScreen();
+};
+$("btnResume").onclick=()=>{
+  try{ G=JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){ G=null; }
+  if(!G){ toast("No saved expedition"); return; }
+  passScreen();
+};
+
+/* =====================================================================
+   PASS THE PHONE
+   ===================================================================== */
+function passScreen(){
+  const p=cur();
+  $("passName").textContent=p.name;
+  $("passName").style.color=PCOLORS[p.ci];
+  $("passToken").textContent=PTOKENS[p.ci];
+  $("passStats").innerHTML=
+    `🥫 ${p.rations} rations · ⚑ ${p.terr.length} territories · ★ ${vp(p)} VP<br>
+     <span style="font-size:10px;">Round ${G.round} · ${Math.max(0,N-p.steps)} tiles to the finish</span>`;
+  show("s-pass");
+}
+$("btnImReady").onclick=()=>boardScreen();
+
+/* =====================================================================
+   BOARD
+   ===================================================================== */
+let tilePos=[]; // computed centers
+function boardScreen(){
+  show("s-board");
+  const p=cur();
+  $("hudTurn").innerHTML=`<span class="chip" style="background:${PCOLORS[p.ci]}"></span> ${p.name}`;
+  $("hudRations").textContent=`🥫 ${p.rations}`;
+  $("hudVP").textContent=`★ ${vp(p)} VP`;
+  const row=$("boardPlayers"); row.innerHTML="";
+  G.players.forEach((pl,i)=>{
+    const d=document.createElement("div");
+    d.className="pTag"+(i===G.turn?" turn":"");
+    d.innerHTML=`<span class="chip" style="background:${PCOLORS[pl.ci]}"></span> ${pl.name}<br>🥫${pl.rations} ⚑${pl.terr.length} ★${vp(pl)}`;
+    row.appendChild(d);
+  });
+  $("btnSpin").disabled=false;
+  drawBoard();
+}
+function computeTilePos(w,h){
+  tilePos=[];
+  const cx=w/2, cy=h/2, rx=w/2-34, ry=h/2-30;
+  for(let i=0;i<N;i++){
+    const ang=Math.PI/2 + (i/N)*Math.PI*2; // start bottom, clockwise
+    tilePos.push({x:cx+rx*Math.cos(ang), y:cy+ry*Math.sin(ang)});
+  }
+}
+function drawBoard(animPos){
+  const cv=$("boardCv"); const w=cv.clientWidth||480, h=Math.min(340, Math.round(w*0.72));
+  cv.width=w; cv.height=h;
+  const x=cv.getContext("2d"); x.imageSmoothingEnabled=false;
+  computeTilePos(w,h);
+  // ocean bg
+  x.fillStyle="#a8ddff"; x.fillRect(0,0,w,h);
+  x.fillStyle="#8fd0f5";
+  for(let i=0;i<14;i++) x.fillRect((i*67)%w,(i*53)%h,26,4);
+  // center Antarctica with claim wedges
+  const cx=w/2, cy=h/2;
+  x.save(); x.translate(cx,cy);
+  for(let s=0;s<8;s++){
+    const a0=s*Math.PI/4-Math.PI/2, a1=a0+Math.PI/4;
+    x.beginPath(); x.moveTo(0,0); x.arc(0,0,Math.min(w,h)*0.21,a0,a1); x.closePath();
+    const owner=G?G.owners[TILES.findIndex(t=>t.t==="terr"&&t.i===s)]:undefined;
+    x.fillStyle = owner!==undefined ? PCOLORS[G.players[owner].ci]+"cc" : "#f4fbff";
+    x.fill(); x.strokeStyle="#1b6fb5"; x.lineWidth=2; x.stroke();
+  }
+  x.fillStyle="#12212e"; x.font="bold 10px Courier"; x.textAlign="center";
+  x.fillText("ANTARCTICA",0,3); x.restore();
+  // tiles
+  x.textAlign="center";
+  TILES.forEach((t,i)=>{
+    const pos=tilePos[i], s=t.t==="start"?17:14;
+    x.fillStyle="#12212e"; x.fillRect(pos.x-s-2,pos.y-s-2,s*2+4,s*2+4);
+    x.fillStyle=TILE_COLORS[t.t]; x.fillRect(pos.x-s,pos.y-s,s*2,s*2);
+    if(t.t==="terr" && G && G.owners[i]!==undefined){
+      x.fillStyle=PCOLORS[G.players[G.owners[i]].ci];
+      x.fillRect(pos.x-s,pos.y-s,s*2,5);
+    }
+    x.fillStyle="#12212e"; x.font="bold 12px Courier";
+    const ic = t.t==="start"?"⚓": t.t==="terr"?TERRITORIES[t.i].icon: t.t==="flappy"?"🌨": t.t==="memory"?"🃏": t.t==="trivia"?"❓": t.t==="hazard"?"⚠": "🥫";
+    x.fillText(ic,pos.x,pos.y+1);
+    x.font="7px Courier"; x.fillText(String(i),pos.x,pos.y+s-2);
+  });
+  // tokens
+  if(G){
+    const groups={};
+    G.players.forEach((pl,i)=>{
+      let ti = (i===G.turn && animPos!==undefined)? animPos%N : pl.steps%N;
+      if(pl.finished) ti=0;
+      (groups[ti]=groups[ti]||[]).push(pl);
+    });
+    Object.entries(groups).forEach(([ti,list])=>{
+      const pos=tilePos[ti];
+      list.forEach((pl,k)=>{
+        const off=(k-(list.length-1)/2)*10;
+        x.fillStyle="#12212e"; x.fillRect(pos.x+off-6,pos.y-24,12,12);
+        x.fillStyle=PCOLORS[pl.ci]; x.fillRect(pos.x+off-4,pos.y-22,8,8);
+      });
+    });
+  }
+}
+
+/* =====================================================================
+   SPIN + MOVE
+   ===================================================================== */
+$("btnSpin").onclick=()=>{
+  $("btnSpin").disabled=true;
+  show("s-spin");
+  const tee=$("teetotum"); tee.classList.add("spin");
+  $("spinResult").style.visibility="hidden";
+  let n=0;
+  const cyc=setInterval(()=>{ tee.textContent=1+Math.floor(Math.random()*6); },90);
+  const roll=1+Math.floor(Math.random()*6);
+  setTimeout(()=>{
+    clearInterval(cyc); tee.classList.remove("spin"); tee.textContent=roll;
+    $("spinResult").textContent = roll + (roll===1?" TILE":" TILES");
+    $("spinResult").style.visibility="visible";
+    setTimeout(()=>moveToken(roll), 900);
+  }, 1200);
+};
+function moveToken(roll){
+  show("s-board");
+  const p=cur();
+  let from=p.steps, to=p.steps+roll, step=from;
+  const iv=setInterval(()=>{
+    step++;
+    drawBoard(step);
+    if(step>=to){
+      clearInterval(iv);
+      p.steps=to;
+      if(p.steps>=N && !p.finished){
+        p.finished=true; G.finishCount++;
+        p.finishRank=G.finishCount;
+        p.rations+=6;
+        toast(`🏁 ${p.name} crosses the Hobart line! +6 rations & finish bonus`);
+        setTimeout(endTurn, 1600);
+      } else {
+        setTimeout(()=>resolveTile(p.steps%N), 450);
+      }
+    }
+  }, 260);
+}
+
+/* =====================================================================
+   TILE RESOLUTION
+   ===================================================================== */
+function evShow(icon,title,text,buttons){
+  $("evIcon").textContent=icon;
+  $("evTitle").textContent=title;
+  $("evText").innerHTML=text;
+  const bx=$("evButtons"); bx.innerHTML="";
+  buttons.forEach(b=>{
+    const btn=document.createElement("button");
+    btn.className="btn"+(b.cls?" "+b.cls:"");
+    btn.textContent=b.label; btn.onclick=b.fn; bx.appendChild(btn);
+  });
+  show("s-event");
+}
+function resolveTile(ti){
+  const p=cur(), t=TILES[ti];
+  if(t.t==="start"){
+    p.rations+=3;
+    evShow("⚓","Hobart Dock","Fresh supplies loaded at the dock. <b>+3 rations</b>.",[{label:"Onward!",fn:endTurn}]);
+  }
+  else if(t.t==="cache"){
+    p.rations+=5;
+    evShow("🥫","Field Ration Pack 1985","You find a 12-day ration pack — Vegemite, biscuits &amp; Cadbury Energy chocolate! <b>+5 rations</b>.",[{label:"Delicious",fn:endTurn}]);
+  }
+  else if(t.t==="hazard"){
+    const r=Math.random();
+    if(r<0.5){ const loss=Math.min(3,p.rations); p.rations-=loss;
+      evShow("⚠","Blizzard Warning!","A katabatic wind scatters your supplies. <b>−"+loss+" rations</b>.",[{label:"Push on",fn:endTurn}]);
+    } else { p.steps=Math.max(0,p.steps-2);
+      evShow("⚠","Crevasse Field!","The dogs refuse to cross — retreat <b>2 tiles</b>.",[{label:"Retreat",fn:endTurn}]);
+    }
+  }
+  else if(t.t==="terr"){
+    const terr=TERRITORIES[t.i], owner=G.owners[ti];
+    if(owner===undefined){
+      if(p.rations>=CLAIM_COST){
+        evShow(terr.icon,terr.name,
+          `Unclaimed territory! Plant your flag for <b>${CLAIM_COST} rations</b>?<br>Worth <b>${TERR_VP} VP</b> — rivals landing here pay you <b>${TRIBUTE} rations</b>.`,
+          [{label:`⚑ Claim (−${CLAIM_COST})`,fn:()=>{ p.rations-=CLAIM_COST; p.terr.push(terr.name); G.owners[ti]=G.turn; toast("⚑ "+terr.name+" claimed for "+p.name+"!"); endTurn(); }},
+           {label:"Pass by",cls:"blue",fn:endTurn}]);
+      } else {
+        evShow(terr.icon,terr.name,`Unclaimed — but you need <b>${CLAIM_COST} rations</b> to plant a flag. Earn more in the minigames!`,[{label:"Onward",fn:endTurn}]);
+      }
+    } else if(owner===G.turn){
+      p.rations+=2;
+      evShow(terr.icon,terr.name,"Home turf! Your base resupplies you. <b>+2 rations</b>.",[{label:"Nice",fn:endTurn}]);
+    } else {
+      const o=G.players[owner], pay=Math.min(TRIBUTE,p.rations);
+      p.rations-=pay; o.rations+=pay;
+      evShow(terr.icon,terr.name,`This is <b style="color:${PCOLORS[o.ci]}">${o.name}</b>'s territory! Pay <b>${pay} rations</b> tribute.`,[{label:"Grumble & pay",fn:endTurn}]);
+    }
+  }
+  else if(t.t==="flappy"){
+    evShow("🌨","Blizzard Run!","Pilot the Mole Mink 'FIONA' through the iceberg gaps — flappy style! <b>+1 ration per gate</b>, crash ends the run. 12 gates = perfect!",
+      [{label:"🚩 Start Engines",fn:startFlappy}]);
+  }
+  else if(t.t==="memory"){
+    evShow("🃏","Midwinter Memory","Match the expedition artefacts before the projector lamp dies! 30 seconds.",
+      [{label:"▶ Deal the cards",fn:startMemory}]);
+  }
+  else if(t.t==="trivia"){
+    startTrivia();
+  }
+}
+
+/* =====================================================================
+   END TURN / GAME OVER
+   ===================================================================== */
+function endTurn(){
+  saveGame();
+  // find next unfinished player
+  let next=G.turn, looped=0;
+  do{ next=(next+1)%G.players.length; looped++; }while(G.players[next].finished && looped<=G.players.length);
+  const wrapped = next<=G.turn;
+  if(wrapped) G.round++;
+  // game over: end of round in which someone finished, or all finished
+  const allDone = G.players.every(p=>p.finished);
+  if((G.finishCount>0 && wrapped) || allDone){ gameOver(); return; }
+  G.turn=next;
+  saveGame();
+  passScreen();
+}
+function gameOver(){
+  G.over=true; clearSave();
+  const ranked=[...G.players].sort((a,b)=>vp(b)-vp(a) || b.rations-a.rations);
+  const win=ranked[0];
+  REC.wins[win.name]=(REC.wins[win.name]||0)+1;
+  G.players.forEach(p=>{
+    if(p.flapBest>0) pushTop(REC.flappy,{name:p.name,v:p.flapBest},(a,b)=>b.v-a.v);
+    if(p.memBest>0) pushTop(REC.memory,{name:p.name,v:p.memBest},(a,b)=>b.v-a.v);
+    if(p.bestStreak>0) pushTop(REC.trivia,{name:p.name,v:p.bestStreak},(a,b)=>b.v-a.v);
+  });
+  saveRecords(REC);
+  $("winnerName").textContent="👑 "+win.name;
+  $("winnerName").style.color=PCOLORS[win.ci];
+  const medals=["🥇","🥈","🥉","4.","5.","6."];
+  $("rankings").innerHTML=ranked.map((p,i)=>
+    `<div class="rankRow"><span class="medal">${medals[i]}</span>
+     <span class="chip" style="background:${PCOLORS[p.ci]}"></span>
+     <span style="flex:1">${p.name}</span>
+     <span>🥫${p.rations} ⚑${p.terr.length}${p.finishRank?" 🏁"+p.finishRank:""} = <b>★${vp(p)}</b></span></div>`).join("");
+  show("s-over");
+}
+$("btnAgain").onclick=()=>{ buildSetup(); show("s-setup"); };
+
+/* =====================================================================
+   FLAPPY — BLIZZARD RUN (the Mole Mink flies!)
+   ===================================================================== */
+let flap=null;
+function startFlappy(){
+  show("s-flappy");
+  const cv=$("flapCv");
+  const W=cv.clientWidth||420, H=cv.clientHeight||700;
+  cv.width=W; cv.height=H;
+  const x=cv.getContext("2d"); x.imageSmoothingEnabled=false;
+  flap={
+    x, W, H, y:H*0.42, v:0, g:H*0.0022, jump:-H*0.011,
+    speed:W*0.0058, pipes:[], t:0, gates:0, state:"ready", snow:[],
+    MAXG:12, groundH:Math.max(40,H*0.07)
+  };
+  for(let i=0;i<40;i++) flap.snow.push({x:Math.random()*W,y:Math.random()*H,s:1+Math.random()*2});
+  spawnPipe(W*1.1);
+  cv.onpointerdown=e=>{ e.preventDefault();
+    if(flap.state==="ready"){ flap.state="run"; flap.v=flap.jump; }
+    else if(flap.state==="run"){ flap.v=flap.jump; }
+  };
+  flap.raf=requestAnimationFrame(flapLoop);
+}
+function spawnPipe(px){
+  const gap=flap.H*0.30, minTop=flap.H*0.1;
+  const top=minTop+Math.random()*(flap.H-gap-minTop*2-flap.groundH);
+  flap.pipes.push({x:px,top,gap,passed:false});
+}
+function drawMink(x,px,py,tilt){
+  x.save(); x.translate(px,py); x.rotate(tilt);
+  x.fillStyle="#12212e"; x.fillRect(-20,-16,40,5);
+  x.fillStyle="#e33d24"; x.fillRect(-22,-11,44,18);
+  x.fillStyle="#ffce3a"; x.font="bold 8px Courier"; x.fillText("ANARE",-14,1);
+  x.fillStyle="#bfe8ff"; x.fillRect(8,-8,10,8);
+  x.fillStyle="#12212e"; x.fillRect(-24,7,48,7);
+  x.fillStyle="#ffce3a"; for(let i=0;i<4;i++) x.fillRect(-20+i*12,8,5,5);
+  x.fillStyle="#e33d24"; x.fillRect(20,-24,3,14); x.fillStyle="#ffce3a"; x.fillRect(23,-24,10,7);
+  x.restore();
+}
+function flapLoop(){
+  const f=flap; if(!f) return;
+  const x=f.x, W=f.W, H=f.H;
+  // physics
+  if(f.state==="run"){
+    f.v+=f.g; f.y+=f.v; f.t++;
+    f.pipes.forEach(p=>p.x-=f.speed);
+    if(f.pipes.length && f.pipes[0].x<-80) f.pipes.shift();
+    if(f.pipes[f.pipes.length-1].x < W-W*0.55) spawnPipe(W+40);
+    f.pipes.forEach(p=>{
+      if(!p.passed && p.x+30 < W*0.28-22){ p.passed=true; f.gates++;
+        if(f.gates>=f.MAXG){ f.state="done"; }
+      }
+      // collision
+      const mx=W*0.28, half=20;
+      if(mx+half>p.x && mx-half<p.x+60){
+        if(f.y-16<p.top || f.y+14>p.top+p.gap){ f.state="crash"; }
+      }
+    });
+    if(f.y>H-f.groundH-12 || f.y<8) f.state="crash";
+  }
+  // draw
+  const grad=x.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,"#6ec6ff"); grad.addColorStop(1,"#cdeeff");
+  x.fillStyle=grad; x.fillRect(0,0,W,H);
+  f.snow.forEach(s=>{ s.x-=s.s; s.y+=s.s*0.6; if(s.x<0)s.x=W; if(s.y>H)s.y=0;
+    x.fillStyle="#ffffffcc"; x.fillRect(s.x,s.y,3,3); });
+  // pipes = icebergs
+  f.pipes.forEach(p=>{
+    x.fillStyle="#e9f7ff"; x.fillRect(p.x,0,60,p.top);
+    x.fillRect(p.x,p.top+p.gap,60,H);
+    x.fillStyle="#9ed4f0"; x.fillRect(p.x,p.top-14,60,14);
+    x.fillRect(p.x,p.top+p.gap,60,14);
+    x.fillStyle="#12212e"; x.strokeStyle="#1b6fb5"; x.lineWidth=3;
+    x.strokeRect(p.x,-4,60,p.top+4); x.strokeRect(p.x,p.top+p.gap,60,H);
+  });
+  // ground = pack ice
+  x.fillStyle="#f4fbff"; x.fillRect(0,H-f.groundH,W,f.groundH);
+  x.fillStyle="#cfe9f7"; for(let i=0;i<8;i++) x.fillRect((i*W/7+f.t*2)% W,H-f.groundH+8,30,6);
+  // mink
+  drawMink(x, W*0.28, f.y, Math.max(-0.4,Math.min(0.6,f.v*0.04)));
+  // HUD
+  x.fillStyle="#12212e"; x.font="bold 26px Courier"; x.textAlign="center";
+  x.fillText("⛽ "+f.gates+" / "+f.MAXG, W/2, 44);
+  if(f.state==="ready"){
+    x.font="bold 18px Courier"; x.fillText("TAP TO FLY FIONA!", W/2, H*0.3);
+    x.font="13px Courier"; x.fillText("tap = boost · gates = rations", W/2, H*0.3+26);
+  }
+  if(f.state==="crash"||f.state==="done"){
+    cancelAnimationFrame(f.raf);
+    const gates=f.gates, perfect=f.state==="done";
+    setTimeout(()=>{
+      const p=cur();
+      p.rations+=gates+(perfect?4:0);
+      if(gates>p.flapBest) p.flapBest=gates;
+      flap=null;
+      evShow(perfect?"🏅":"💥", perfect?"PERFECT RUN!":"Crashed into the berg!",
+        `${cur().name} cleared <b>${gates} gate${gates===1?"":"s"}</b> in the blizzard.<br><b>+${gates+(perfect?4:0)} rations</b>${perfect?" (incl. +4 perfect bonus)":""}.`,
+        [{label:"Continue",fn:endTurn}]);
+    }, 600);
+    f.state="over";
+    return;
+  }
+  if(f.state!=="over") f.raf=requestAnimationFrame(flapLoop);
+}
+
+/* =====================================================================
+   MEMORY — MIDWINTER MATCH
+   ===================================================================== */
+let mem=null;
+function startMemory(){
+  show("s-memory");
+  const cards=[...MEM_SET,...MEM_SET].map((c,i)=>({...c,id:i,found:false}))
+    .sort(()=>Math.random()-0.5);
+  mem={cards,open:[],pairs:0,lock:false,time:30};
+  $("memPlayer").textContent=cur().name;
+  $("memPairs").textContent="Pairs 0/6";
+  const grid=$("memGrid"); grid.innerHTML="";
+  cards.forEach((c,i)=>{
+    const d=document.createElement("div");
+    d.className="mcard"; d.textContent=c.e; d.dataset.i=i;
+    d.onclick=()=>memFlip(i,d);
+    grid.appendChild(d);
+  });
+  $("memTimer").textContent="⏱ 30";
+  mem.iv=setInterval(()=>{
+    mem.time--; $("memTimer").textContent="⏱ "+mem.time;
+    if(mem.time<=0) memEnd(false);
+  },1000);
+}
+function memFlip(i,el){
+  if(!mem||mem.lock||mem.cards[i].found||mem.open.some(o=>o.i===i)) return;
+  el.classList.add("flip");
+  mem.open.push({i,el});
+  if(mem.open.length===2){
+    mem.lock=true;
+    const [a,b]=mem.open;
+    if(mem.cards[a.i].e===mem.cards[b.i].e){
+      setTimeout(()=>{
+        if(!mem) return;
+        a.el.classList.add("done"); b.el.classList.add("done");
+        mem.cards[a.i].found=mem.cards[b.i].found=true;
+        mem.pairs++; $("memPairs").textContent=`Pairs ${mem.pairs}/6`;
+        mem.open=[]; mem.lock=false;
+        if(mem.pairs===6) memEnd(true);
+      },350);
+    } else {
+      setTimeout(()=>{
+        if(!mem) return;
+        a.el.classList.remove("flip"); b.el.classList.remove("flip");
+        mem.open=[]; mem.lock=false;
+      },700);
+    }
+  }
+}
+function memEnd(full){
+  if(!mem) return;
+  clearInterval(mem.iv);
+  const pairs=mem.pairs, gain=pairs*2+(full?4:0);
+  const p=cur();
+  p.rations+=gain;
+  if(pairs>p.memBest) p.memBest=pairs;
+  mem=null;
+  evShow(full?"🏅":"🃏", full?"All artefacts matched!":"The projector lamp dies...",
+    `${p.name} matched <b>${pairs}/6 pairs</b>.<br><b>+${gain} rations</b>${full?" (incl. +4 full-match bonus)":""}.`,
+    [{label:"Continue",fn:endTurn}]);
+}
+
+/* =====================================================================
+   TRIVIA
+   ===================================================================== */
+function startTrivia(){
+  show("s-trivia");
+  let pool=QUESTIONS.map((q,i)=>i).filter(i=>!G.qUsed.includes(i));
+  if(pool.length===0){ G.qUsed=[]; pool=QUESTIONS.map((q,i)=>i); }
+  const qi=pool[Math.floor(Math.random()*pool.length)];
+  G.qUsed.push(qi);
+  const q=QUESTIONS[qi];
+  $("qText").textContent=q.q;
+  const box=$("qOpts"); box.innerHTML="";
+  const order=[0,1,2].sort(()=>Math.random()-0.5);
+  order.forEach(oi=>{
+    const b=document.createElement("button");
+    b.className="btn blue qopt"; b.textContent=q.o[oi];
+    b.onclick=()=>{
+      [...box.children].forEach(c=>c.disabled=true);
+      const p=cur();
+      if(oi===q.a){
+        p.rations+=5; p.streak++;
+        if(p.streak>p.bestStreak) p.bestStreak=p.streak;
+        b.classList.remove("blue"); b.classList.add("gold");
+        evShow("✅","Correct!",`<b>${q.o[q.a]}</b> — well remembered from the cabinets!<br><b>+5 rations</b> · streak ${p.streak}🔥`,[{label:"Continue",fn:endTurn}]);
+      } else {
+        p.streak=0;
+        evShow("❌","Not quite...",`The answer was <b>${q.o[q.a]}</b>. Study the exhibition harder, expeditioner!`,[{label:"Continue",fn:endTurn}]);
+      }
+    };
+    box.appendChild(b);
+  });
+}
+
+/* =====================================================================
+   RECORDS SCREEN
+   ===================================================================== */
+function fillLb(id, rows, fmt){
+  $(id).innerHTML = rows.length
+    ? rows.map((r,i)=>`<tr><td>${i+1}</td><td>${r.name}</td><td>${fmt(r)}</td></tr>`).join("")
+    : `<tr><td colspan=3>No records yet — go play!</td></tr>`;
+}
+function showRecords(){
+  REC=loadRecords();
+  const wins=Object.entries(REC.wins).map(([name,v])=>({name,v})).sort((a,b)=>b.v-a.v).slice(0,5);
+  fillLb("lbWins",wins,r=>r.v+" 👑");
+  fillLb("lbFlappy",REC.flappy,r=>r.v+" gates");
+  fillLb("lbMemory",REC.memory,r=>r.v+"/6 pairs");
+  fillLb("lbTrivia",REC.trivia,r=>r.v+" 🔥");
+  show("s-records");
+}
+$("btnRecords").onclick=showRecords;
+$("btnRecords2").onclick=showRecords;
+$("btnRecBack").onclick=()=>show(G&&!G.over?"s-board":"s-title");
+$("btnClearRecords").onclick=()=>{
+  REC={wins:{},flappy:[],memory:[],trivia:[]}; saveRecords(REC); showRecords();
+  toast("Hall of Fame reset");
+};
+
+/* =====================================================================
+   BOOT
+   ===================================================================== */
+window.addEventListener("resize",()=>{ if($("s-board").classList.contains("on")) drawBoard(); if($("s-title").classList.contains("on")) drawTitle(); });
+if(localStorage.getItem(SAVE_KEY)) $("btnResume").style.display="block";
+drawTitle();
+</script>
+</body>
+</html>
